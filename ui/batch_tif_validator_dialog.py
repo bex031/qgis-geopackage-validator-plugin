@@ -37,7 +37,7 @@ class BatchTifValidatorDialog(QDialog):
         self.worker = None
         self.worker_thread = None
         
-        self.setWindowTitle("MBT TIF 검사도구(폴더)")
+        self.setWindowTitle("해저지형 검사도구(폴더)")
         self.setGeometry(100, 100, 1200, 800)
         
         self.init_ui()

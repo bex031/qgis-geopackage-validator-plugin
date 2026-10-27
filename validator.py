@@ -141,9 +141,9 @@ class GeoPackageValidator:
         # Batch TIF validation action
         self.add_action(
             icon_path,
-            text='MBT TIF 검사도구(폴더)',
+            text='해저지형 검사도구(폴더)',
             callback=self.run_batch_tif,
-            status_tip='폴더 내 MBT TIF 파일 검사',
+            status_tip='폴더 내 모든 파일 검사 (GeoTIFF)',
             parent=self.iface.mainWindow())
 
     def unload(self):
