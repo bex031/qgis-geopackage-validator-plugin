@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-"""
-TIF File Validator Engine - for validating MBT (Mobile Base Terrain) TIF files
-"""
 
 import re
 import numpy as np
@@ -13,18 +10,11 @@ from pyproj import Transformer
 
 
 class TifValidatorEngine:
-    """Engine for validating TIF/GeoTIFF files."""
     
     def __init__(self):
-        """Initialize the TIF validator engine."""
         gdal.DontUseExceptions()
     
     def open_dataset(self, file_path):
-        """Open a TIF file as GDAL dataset.
-        
-        :param file_path: Path to TIF file
-        :return: GDAL dataset or None if error
-        """
         try:
             dataset = gdal.Open(str(file_path), gdal.GA_ReadOnly)
             if dataset is None:
@@ -34,19 +24,10 @@ class TifValidatorEngine:
             raise Exception(f"Error opening {file_path}: {str(e)}")
     
     def close_dataset(self, dataset):
-        """Close a GDAL dataset.
-        
-        :param dataset: GDAL dataset
-        """
         if dataset is not None:
             dataset = None
     
     def get_crs(self, dataset):
-        """Get CRS code from dataset.
-        
-        :param dataset: GDAL dataset
-        :return: CRS code string [AuthorityName:Code]
-        """
         try:
             crs = dataset.GetProjection()
             osr_crs = osr.SpatialReference(wkt=crs)
@@ -63,45 +44,40 @@ class TifValidatorEngine:
             return "Unknown"
     
     def check_crs(self, dataset):
-        """Check if CRS is EPSG:5186.
-        
-        :param dataset: GDAL dataset
-        :return: List of tuples with issues (empty if valid)
-        """
         Result = namedtuple("_resultSet", ['CRS'])
         result = []
         
         code = self.get_crs(dataset)
-        if code != 'EPSG:5186':
+        if code not in ["EPSG:5185", "EPSG:5186", "EPSG:5187", "EPSG:5188"]:
             result.append(Result(code))
         
         return result
     
     def check_resolution(self, dataset):
-        """Check if resolution is valid (1m, 5m, or 10m).
-        
-        :param dataset: GDAL dataset
-        :return: List of tuples with issues (empty if valid)
-        """
         Result = namedtuple("_resultSet", ["ResX", "ResY"])
         result = []
-        
+
+        filename = Path(dataset.GetFileList()[0]).name
+        cell_code = filename.split('.')[0].split('_')[2]
+                
         ulx, xres, xskew, uly, yskew, yres = dataset.GetGeoTransform()
-        
-        valid_resolutions = [(1, -1), (5, -5), (10, -10)]
-        is_valid = any(xres == vx and yres == vy for vx, vy in valid_resolutions)
-        
-        if not is_valid:
+
+        if len(cell_code) == 9:
+            valid_resolutions = [(1, -1), (5, -5), (10, -10)]
+            is_valid = any( round(xres,7) == vx and round(yres,7) == vy for vx, vy in valid_resolutions)
+            if not is_valid:
+                result.append(Result(str(xres), str(abs(yres))))
+        elif len(cell_code) == 7:
+            valid_resolutions = [(10, -10), (90, -90), (120, -120)]
+            is_valid = any( round(xres,7) == vx and round(yres,7) == vy for vx, vy in valid_resolutions)
+            if not is_valid:
+                result.append(Result(str(xres), str(abs(yres))))
+        else:
             result.append(Result(str(xres), str(abs(yres))))
         
         return result
     
     def get_extent_from_code(self, cell_code):
-        """Calculate extent from cell code (WGS-84 basis).
-        
-        :param cell_code: Cell code (without 'H')
-        :return: Dictionary with extent information
-        """
         t4 = np.array([["1", "2"], ["3", "4"]])[::-1, :]
         
         t16 = np.array([
@@ -162,11 +138,6 @@ class TifValidatorEngine:
         return extent
     
     def check_filename(self, dataset):
-        """Check if filename follows correct format.
-        
-        :param dataset: GDAL dataset
-        :return: List of tuples with issues (empty if valid)
-        """
         Result = namedtuple("_resultSet", ["Filename"])
         result = []
         
@@ -174,8 +145,20 @@ class TifValidatorEngine:
             filename = Path(dataset.GetFileList()[0]).name
             
             # Check basic format
-            if not (re.match(r'^MBT_[0-9]{4}_[0-9]{7}.tif$', filename) or 
-                    re.match(r'^MBT_[0-9]{4}_[0-9]{9}.tif$', filename)):
+            if not (
+                    re.match(r'^MBT_[0-9]{4}_[0-9]{7}.tif$', filename) or 
+                    re.match(r'^MBT_[0-9]{4}_[0-9]{9}.tif$', filename) or
+                    re.match(r'^MBT_[0-9]{4}_[0-9]{7}_[0-9]{1,2}m.tif$', filename) or
+                    re.match(r'^MBT_[0-9]{4}_[0-9]{9}_[0-9]{1,2}m.tif$', filename) or 
+                    re.match(r'^IMSL_[0-9]{4}_[0-9]{7}.tif$', filename) or 
+                    re.match(r'^IMSL_[0-9]{4}_[0-9]{9}.tif$', filename) or
+                    re.match(r'^IMSL_[0-9]{4}_[0-9]{7}_[0-9]{1,2}m.tif$', filename) or
+                    re.match(r'^IMSL_[0-9]{4}_[0-9]{9}_[0-9]{1,2}m.tif$', filename) or
+                    re.match(r'^DL_[0-9]{4}_[0-9]{7}.tif$', filename) or 
+                    re.match(r'^DL_[0-9]{4}_[0-9]{9}.tif$', filename) or
+                    re.match(r'^DL_[0-9]{4}_[0-9]{7}_[0-9]{1,2}m.tif$', filename) or
+                    re.match(r'^DL_[0-9]{4}_[0-9]{9}_[0-9]{1,2}m.tif$', filename)
+                ):
                 result.append(Result(filename))
                 return result
             
@@ -193,11 +176,6 @@ class TifValidatorEngine:
         return result
     
     def check_extent(self, dataset):
-        """Check if extent matches cell code extent.
-        
-        :param dataset: GDAL dataset
-        :return: List of tuples with issues (empty if valid)
-        """
         Result = namedtuple("_resultSet", ["Expected"])
         result = []
         
@@ -233,11 +211,6 @@ class TifValidatorEngine:
         return result
     
     def validate(self, file_path):
-        """Validate a TIF file.
-        
-        :param file_path: Path to TIF file
-        :return: Dictionary with validation results
-        """
         results = {
             'filename': Path(file_path).name,
             'status': 'SUCCESS',
@@ -252,13 +225,13 @@ class TifValidatorEngine:
                 {
                     'checkID': 'MBT-VAL-VA-03',
                     'function': self.check_crs,
-                    'description': '파일의 좌표계가 EPSG:5186인지 확인한다.',
+                    'description': '파일의 좌표계가 제작 지침에 따라 작성되었는지 확인한다.',
                     'level': 'Critical'
                 },
                 {
                     'checkID': 'MBT-VAL-VA-04',
                     'function': self.check_resolution,
-                    'description': '해상도가 1m, 5m, 10m 중 하나인지 확인한다.',
+                    'description': '해상도가 제작 지침에 따라 작성되었는지 확인한다.',
                     'level': 'Critical'
                 },
                 {
