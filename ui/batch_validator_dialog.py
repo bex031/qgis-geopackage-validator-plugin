@@ -320,14 +320,16 @@ class BatchValidatorDialog(QDialog):
         for result in results:
             check_elem = ET.SubElement(checks_elem, 'Check')
             check_elem.set('Id', str(result.get('checkID', 'Unknown')))
-            check_elem.set('Description', str(result.get('description', '')))
-            check_elem.set('Details', str(result.get('details') or ''))
             check_elem.set('Status', result['status'])
+            check_elem.set('Description', str(result.get('description', '')))
 
             issues = result.get('issues') or []
             if result['status'] == 'FAIL' and issues:
                 issues_elem = ET.SubElement(check_elem, 'Issues')
                 issues_elem.set('Count', str(len(issues)))
+                details = result.get('details')
+                if details:
+                    issues_elem.set('Details', str(details))
                 for idx, issue in enumerate(issues, start=1):
                     issue_elem = ET.SubElement(check_elem, 'Issue')
                     issue_elem.set('Number', str(idx))
