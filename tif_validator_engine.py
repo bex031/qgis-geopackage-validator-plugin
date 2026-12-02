@@ -44,17 +44,14 @@ class TifValidatorEngine:
             return "Unknown"
     
     def check_crs(self, dataset):
-        Result = namedtuple("_resultSet", ['CRS'])
         result = []
-        
         code = self.get_crs(dataset)
         if code not in ["EPSG:5185", "EPSG:5186", "EPSG:5187", "EPSG:5188"]:
-            result.append(Result(code))
+            result.append("유효하지 않은 좌표계: " + code)
         
         return result
     
     def check_resolution(self, dataset):
-        Result = namedtuple("_resultSet", ["ResX", "ResY"])
         result = []
 
         filename = Path(dataset.GetFileList()[0]).name
@@ -66,14 +63,14 @@ class TifValidatorEngine:
             valid_resolutions = [(1, -1), (5, -5), (10, -10)]
             is_valid = any( round(xres,7) == vx and round(yres,7) == vy for vx, vy in valid_resolutions)
             if not is_valid:
-                result.append(Result(str(xres), str(abs(yres))))
+                result.append(f"허용되지 않는 해상도: {xres=}, {yres=}" )
         elif len(cell_code) == 7:
             valid_resolutions = [(10, -10), (90, -90), (120, -120)]
             is_valid = any( round(xres,7) == vx and round(yres,7) == vy for vx, vy in valid_resolutions)
             if not is_valid:
-                result.append(Result(str(xres), str(abs(yres))))
+                result.append(f"허용되지 않는 해상도: {xres=}, {yres=}" )
         else:
-            result.append(Result(str(xres), str(abs(yres))))
+            result.append(f"허용되지 않는 해상도: {xres=}, {yres=}" )
         
         return result
     
@@ -138,7 +135,7 @@ class TifValidatorEngine:
         return extent
     
     def check_filename(self, dataset):
-        Result = namedtuple("_resultSet", ["Filename"])
+        # Result = namedtuple("_resultSet", ["Filename"])
         result = []
         
         try:
@@ -171,12 +168,12 @@ class TifValidatorEngine:
                 result.append(Result(filename))
             
         except Exception:
-            result.append(Result("Unknown filename"))
+            result.append("파일명 형식 오류")
         
         return result
     
     def check_extent(self, dataset):
-        Result = namedtuple("_resultSet", ["Expected"])
+        #Result = namedtuple("_resultSet", ["Expected"])
         result = []
         
         try:
@@ -202,7 +199,7 @@ class TifValidatorEngine:
             if not ((r_min_x < bounds5186[0][0] and r_min_y < bounds5186[0][1]) and
                     (r_max_x > bounds5186[1][0] and r_max_y > bounds5186[1][1])):
                 expected = f"Extent From CellCode = [{np.floor(bounds5186[0])},{np.ceil(bounds5186[1])}] File Extent = [{np.floor([r_min_x,r_min_y])},{np.ceil([r_max_x, r_max_y])}]"
-                result.append(Result(expected))
+                result.append("도엽번호와 래스터의 범위 불일치")
         
         except Exception:
             pass
@@ -210,7 +207,7 @@ class TifValidatorEngine:
         return result
     
     def check_band_and_dtype(self, dataset):
-        Result = namedtuple("_resultSet", ['BandCount', 'DataType'])
+        #Result = namedtuple("_resultSet", ['BandCount', 'DataType'])
         result = []
 
         band_count = dataset.RasterCount
@@ -219,7 +216,7 @@ class TifValidatorEngine:
                 gdal.GetDataTypeName(dataset.GetRasterBand(1).DataType)
                 if band_count > 0 else "None"
             )
-            result.append(Result(band_count, dtype_name))
+            result.append(f"허용되지 않는 밴드 수 또는 데이터 타입: {band_count=}, {dtype_name=}")
             return result
 
         band = dataset.GetRasterBand(1)
@@ -228,13 +225,13 @@ class TifValidatorEngine:
         allowed_types = [gdal.GDT_Float32] # [gdal.GDT_Float32, gdal.GDT_Float64]
 
         if dtype not in allowed_types:
-            result.append(Result(band_count, gdal.GetDataTypeName(dtype)))
+            result.append(f"허용되지 않는 밴드 수 또는 데이터 타입: {band_count=}, {gdal.GetDataTypeName(dtype)=}")
 
         return result
     
     def check_nodata(self, dataset):
         """MBT-VA-02-03: NoData 값 정의 여부 검증"""
-        Result = namedtuple("_resultSet", ['NoData'])
+        #Result = namedtuple("_resultSet", ['NoData'])
         result = []
 
         if dataset.RasterCount < 1:
@@ -245,13 +242,13 @@ class TifValidatorEngine:
         nodata = band.GetNoDataValue()
 
         if nodata is None:
-            result.append(Result("None (NoData 미정의)"))
+            result.append("NoData 값 미정의")
 
         return result
     
     def check_filename_resolution_match(self, dataset):
         """MBT-VA-05-02: 파일명 표기 해상도(_XXm)와 실제 래스터 해상도 일치 검증"""
-        Result = namedtuple("_resultSet", ['FileNameRes', 'ActualRes'])
+        #Result = namedtuple("_resultSet", ['FileNameRes', 'ActualRes'])
         result = []
 
         filename = Path(dataset.GetFileList()[0]).name
@@ -268,7 +265,7 @@ class TifValidatorEngine:
 
         if not ( round(xres, 7) == fname_res and
                  round(yres, 7) == fname_res ):
-            result.append(Result(f"{int(fname_res)}m", f"{xres}m x {yres}m"))
+            result.append(f"허용되지 않는 해상도: {fname_res=}, {xres=}, {yres=}")
 
         return result
     
