@@ -331,7 +331,7 @@ class BatchValidatorDialog(QDialog):
                 if details:
                     issues_elem.set('Details', str(details))
                 for idx, issue in enumerate(issues, start=1):
-                    issue_elem = ET.SubElement(check_elem, 'Issue')
+                    issue_elem = ET.SubElement(issues_elem, 'Issue')
                     issue_elem.set('Number', str(idx))
                     issue_elem.text = str(issue)
             elif result['status'] == 'ERROR' and result.get('error'):
