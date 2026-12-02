@@ -184,8 +184,7 @@ class TifValidatorEngine:
             cell_code = filename.split('.')[0].split('_')[2]
             extent = self.get_extent_from_code(cell_code)
             
-            # Transform extent to EPSG:5186
-            tf = Transformer.from_crs('EPSG:4326', 'EPSG:5186')
+            tf = Transformer.from_crs('EPSG:4326', self.get_crs(dataset) )
             bounds = np.array([
                 [extent['xmin'], extent['ymin']],
                 [extent['xmax'], extent['ymax']]
