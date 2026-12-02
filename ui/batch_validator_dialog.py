@@ -268,94 +268,80 @@ class BatchValidatorDialog(QDialog):
         self.results_tree.expand(root_index)
 
     def export_results(self):
-        """Export validation results to XML file."""
+        """Export one XML report beside each validated GeoPackage."""
         if self.summary is None or self.tree_model.rowCount() == 0:
             QMessageBox.warning(self, "No Results", "No results to export")
             return
-        
-        file_path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Export Batch Results",
-            "",
-            "XML Files (*.xml)"
-        )
-        
-        if file_path:
-            try:
-                self.write_xml_export(file_path, self.summary)
-                QMessageBox.information(
-                    self,
-                    "Export Successful",
-                    f"Results exported to:\n{file_path}"
-                )
-            except Exception as e:
-                QMessageBox.critical(
-                    self,
-                    "Export Error",
-                    f"Failed to export results:\n{str(e)}"
-                )
 
-    def write_xml_export(self, file_path, summary):
-        """Write validation results to XML file (only FAIL and ERROR)."""
+        saved_count = 0
+        export_errors = []
+        for gpkg_path, file_data in self.summary['results'].items():
+            xml_path = str(Path(gpkg_path).with_suffix('.xml'))
+            try:
+                self.write_xml_export(xml_path, file_data, self.summary)
+                saved_count += 1
+            except Exception as e:
+                export_errors.append(f"{xml_path}: {e}")
+
+        message = f"{saved_count}개 파일의 검사결과를 저장했습니다."
+        if export_errors:
+            message += "\n\n저장 실패:\n" + "\n".join(export_errors)
+            QMessageBox.warning(self, "Export Completed with Errors", message)
+        else:
+            QMessageBox.information(self, "Export Successful", message)
+
+    def write_xml_export(self, file_path, file_data, summary):
+        """Write a single GeoPackage's complete validation result to XML."""
         validation_elem = ET.Element('Validation')
         validation_elem.set('start', summary['start_time'])
         validation_elem.set('end', summary['end_time'])
         datasets_elem = ET.SubElement(validation_elem, 'Datasets')
-        
-        for gpkg_path, file_data in summary['results'].items():
-            filename = file_data['filename']
-            
-            if 'error' in file_data:
-                dataset_elem = ET.SubElement(datasets_elem, 'Dataset')
-                dataset_elem.set('Name', filename)
-                summary_elem = ET.SubElement(dataset_elem, 'Summary')
-                error_elem = ET.SubElement(summary_elem, 'Error')
-                error_elem.text = file_data['error']
-                ET.SubElement(summary_elem, 'Total').text = '0'
-                ET.SubElement(summary_elem, 'Passed').text = '0'
-                ET.SubElement(summary_elem, 'Failed').text = '0'
-                ET.SubElement(summary_elem, 'Errors').text = '1'
-            else:
-                results = file_data['results']
-                passed = sum(1 for r in results if r['status'] == 'PASS')
-                failed = sum(1 for r in results if r['status'] == 'FAIL')
-                errors = sum(1 for r in results if r['status'] == 'ERROR')
-                total = len(results)
-                
-                if failed > 0 or errors > 0:
-                    dataset_elem = ET.SubElement(datasets_elem, 'Dataset')
-                    dataset_elem.set('Name', filename)
-                    summary_elem = ET.SubElement(dataset_elem, 'Summary')
-                    ET.SubElement(summary_elem, 'Total').text = str(total)
-                    ET.SubElement(summary_elem, 'Passed').text = str(passed)
-                    ET.SubElement(summary_elem, 'Failed').text = str(failed)
-                    ET.SubElement(summary_elem, 'Errors').text = str(errors)
-                    checks_elem = ET.SubElement(dataset_elem, 'Checks')
-                    
-                    for result in results:
-                        if result['status'] == 'FAIL' or result['status'] == 'ERROR':
-                            check_elem = ET.SubElement(checks_elem, 'Check')
-                            check_elem.set('Id', result['checkID'])
-                            check_elem.set('Description', result['description'])
-                            check_elem.set('Details', result.get('details', ''))
-                            check_elem.set('Status', result['status'])
-                            
-                            if result['status'] == 'FAIL' and result['issues']:
-                                issues_elem = ET.SubElement(check_elem, 'Issues')
-                                issues_elem.set('Count', str(len(result['issues'])))
-                                for idx, issue in enumerate(result['issues']):
-                                    issue_elem = ET.SubElement(issues_elem, 'Issue')
-                                    issue_elem.set('Number', str(idx + 1))
-                                    issue_elem.text = str(issue)
-                            elif result['status'] == 'ERROR' and result['error']:
-                                error_elem = ET.SubElement(check_elem, 'Error')
-                                error_elem.text = result['error']
-        
-        xml_str = minidom.parseString(ET.tostring(validation_elem)).toprettyxml(indent="  ")
+
+        dataset_elem = ET.SubElement(datasets_elem, 'Dataset')
+        dataset_elem.set('Name', file_data['filename'])
+        summary_elem = ET.SubElement(dataset_elem, 'Summary')
+
+        results = file_data.get('results', [])
+        passed = sum(1 for result in results if result['status'] == 'PASS')
+        failed = sum(1 for result in results if result['status'] == 'FAIL')
+        errors = sum(1 for result in results if result['status'] == 'ERROR')
+        total = len(results)
+
+        if 'error' in file_data:
+            ET.SubElement(summary_elem, 'Error').text = file_data['error']
+            errors = max(errors, 1)
+
+        ET.SubElement(summary_elem, 'Total').text = str(total)
+        ET.SubElement(summary_elem, 'Passed').text = str(passed)
+        ET.SubElement(summary_elem, 'Failed').text = str(failed)
+        ET.SubElement(summary_elem, 'Errors').text = str(errors)
+
+        checks_elem = ET.SubElement(dataset_elem, 'Checks')
+        for result in results:
+            check_elem = ET.SubElement(checks_elem, 'Check')
+            check_elem.set('Id', str(result.get('checkID', 'Unknown')))
+            check_elem.set('Description', str(result.get('description', '')))
+            check_elem.set('Details', str(result.get('details') or ''))
+            check_elem.set('Status', result['status'])
+
+            issues = result.get('issues') or []
+            if result['status'] == 'FAIL' and issues:
+                issues_elem = ET.SubElement(check_elem, 'Issues')
+                issues_elem.set('Count', str(len(issues)))
+                for idx, issue in enumerate(issues, start=1):
+                    issue_elem = ET.SubElement(check_elem, 'Issue')
+                    issue_elem.set('Number', str(idx))
+                    issue_elem.text = str(issue)
+            elif result['status'] == 'ERROR' and result.get('error'):
+                ET.SubElement(check_elem, 'Error').text = result['error']
+
+        xml_str = minidom.parseString(
+            ET.tostring(validation_elem, encoding='utf-8')
+        ).toprettyxml(indent="  ")
         xml_lines = xml_str.split('\n')[1:]
         xml_str = '\n'.join([line for line in xml_lines if line.strip()])
         with open(file_path, 'w', encoding='utf-8') as f:
-            f.write(xml_str)
+            f.write(xml_str) 
 
     def closeEvent(self, event):
         """Handle dialog close event."""

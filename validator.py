@@ -167,7 +167,7 @@ class GeoPackageValidator:
         
         for action in self.actions:
             self.iface.removePluginMenu(
-                '&GeoPackage Validator',
+                '해양기본도 관련도구',
                 action)
             self.iface.removeToolBarIcon(action)
 

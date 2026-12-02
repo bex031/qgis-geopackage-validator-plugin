@@ -32,7 +32,7 @@ class TifValidatorEngine:
             crs = dataset.GetProjection()
             osr_crs = osr.SpatialReference(wkt=crs)
             
-            if osr_crs.IsProjected:
+            if osr_crs.IsProjected():
                 name = osr_crs.GetAuthorityName('PROJCS')
                 code = osr_crs.GetAuthorityCode('PROJCS')
             else:
