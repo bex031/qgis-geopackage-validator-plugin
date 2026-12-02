@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Main plugin class for GeoPackage Validator
+Main plugin class for Marine Basemap Validator
 """
 
 import os
@@ -26,7 +26,7 @@ from .ui.batch_validator_dialog import BatchValidatorDialog
 from .ui.batch_tif_validator_dialog import BatchTifValidatorDialog
 
 
-class GeoPackageValidator:
+class MarineBasemapValidator:
     """QGIS plugin for validating GeoPackage files."""
 
     def __init__(self, iface):
@@ -40,7 +40,7 @@ class GeoPackageValidator:
         self.actions = []
         self.menu = '해양기본도 관련도구'
         self.toolbar = self.iface.addToolBar('해양기본도 관련도구')
-        self.toolbar.setObjectName('GeoPackageValidator')
+        self.toolbar.setObjectName('MarineBasemapValidator')
         
         self.dialog = None
         self.batch_dialog = None

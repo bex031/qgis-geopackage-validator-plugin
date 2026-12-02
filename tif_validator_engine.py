@@ -210,6 +210,69 @@ class TifValidatorEngine:
         
         return result
     
+    def check_band_and_dtype(self, dataset):
+        Result = namedtuple("_resultSet", ['BandCount', 'DataType'])
+        result = []
+
+        band_count = dataset.RasterCount
+        if band_count != 1:
+            dtype_name = (
+                gdal.GetDataTypeName(dataset.GetRasterBand(1).DataType)
+                if band_count > 0 else "None"
+            )
+            result.append(Result(band_count, dtype_name))
+            return result
+
+        band = dataset.GetRasterBand(1)
+        dtype = band.DataType
+        
+        allowed_types = [gdal.GDT_Float32] # [gdal.GDT_Float32, gdal.GDT_Float64]
+
+        if dtype not in allowed_types:
+            result.append(Result(band_count, gdal.GetDataTypeName(dtype)))
+
+        return result
+    
+    def check_nodata(self, dataset):
+        """MBT-VA-02-03: NoData 값 정의 여부 검증"""
+        Result = namedtuple("_resultSet", ['NoData'])
+        result = []
+
+        if dataset.RasterCount < 1:
+            result.append(Result("Band 없음"))
+            return result
+
+        band = dataset.GetRasterBand(1)
+        nodata = band.GetNoDataValue()
+
+        if nodata is None:
+            result.append(Result("None (NoData 미정의)"))
+
+        return result
+    
+    def check_filename_resolution_match(self, dataset):
+        """MBT-VA-05-02: 파일명 표기 해상도(_XXm)와 실제 래스터 해상도 일치 검증"""
+        Result = namedtuple("_resultSet", ['FileNameRes', 'ActualRes'])
+        result = []
+
+        filename = Path(dataset.GetFileList()[0]).name
+        match = re.search(r'_(\d+)m\.tif$', filename, re.IGNORECASE)
+
+        # 파일명에 해상도 표기가 없는 경우 check_filename에서 별도 검증하므로 통과
+        if not match:
+            return result
+
+        fname_res = float(match.group(1))
+        gt = dataset.GetGeoTransform()
+        xres = abs(gt[1])
+        yres = abs(gt[5])
+
+        if not ( round(xres, 7) == fname_res and
+                 round(yres, 7) == fname_res ):
+            result.append(Result(f"{int(fname_res)}m", f"{xres}m x {yres}m"))
+
+        return result
+    
     def validate(self, file_path):
         results = {
             'filename': Path(file_path).name,
@@ -223,27 +286,45 @@ class TifValidatorEngine:
             
             checks = [
                 {
-                    'checkID': 'MBT-VAL-VA-03',
-                    'function': self.check_crs,
-                    'description': '파일의 좌표계가 제작 지침에 따라 작성되었는지 확인한다.',
-                    'level': 'Critical'
-                },
-                {
-                    'checkID': 'MBT-VAL-VA-04',
+                    'checkID': 'MBT-VA-02-01',
                     'function': self.check_resolution,
                     'description': '해상도가 제작 지침에 따라 작성되었는지 확인한다.',
                     'level': 'Critical'
                 },
                 {
-                    'checkID': 'MBT-VAL-VA-05',
-                    'function': self.check_filename,
-                    'description': '파일의 이름이 적절한지 확인한다.',
+                    'checkID': 'MBT-VA-02-02',
+                    'function': self.check_band_and_dtype,
+                    'description': '단일 밴드 및 실수형(Float) 데이터 타입으로 구성되었는지 확인한다.',
                     'level': 'Critical'
                 },
                 {
-                    'checkID': 'MBT-VAL-VA-06',
+                    'checkID': 'MBT-VA-02-03',
+                    'function': self.check_nodata,
+                    'description': '래스터 밴드에 NoData 값이 명시적으로 정의되어 있는지 확인한다.',
+                    'level': 'Critical'
+                },
+                {
+                    'checkID': 'MBT-VA-03-01',
                     'function': self.check_extent,
-                    'description': '파일의 범위가 적절한지 확인한다.',
+                    'description': '파일의 공간 범위가 이론상 도엽 범위를 포함하는지 확인한다.',
+                    'level': 'Critical'
+                },
+                {
+                    'checkID': 'MBT-VA-04-01',
+                    'function': self.check_crs,
+                    'description': '파일의 좌표계가 제작 지침에 따라 작성되었는지 확인한다.',
+                    'level': 'Critical'
+                },
+                {
+                    'checkID': 'MBT-VA-05-01',
+                    'function': self.check_filename,
+                    'description': '파일의 이름이 제작 지침의 명명 규칙에 적절한지 확인한다.',
+                    'level': 'Critical'
+                },
+                {
+                    'checkID': 'MBT-VA-05-02',
+                    'function': self.check_filename_resolution_match,
+                    'description': '파일명에 표기된 해상도와 실제 래스터의 픽셀 해상도가 일치하는지 확인한다.',
                     'level': 'Critical'
                 }
             ]

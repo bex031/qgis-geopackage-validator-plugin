@@ -278,114 +278,75 @@ class BatchTifValidatorDialog(QDialog):
         self.results_tree.expand(root_index)
 
     def export_results(self):
-        """Export validation results to XML file."""
+        """Export one XML report beside each validated TIF file."""
         if self.summary is None or self.tree_model.rowCount() == 0:
             QMessageBox.warning(self, "No Results", "No results to export")
             return
-        
-        file_path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Export Batch Results",
-            "",
-            "XML Files (*.xml)"
-        )
-        
-        if file_path:
-            try:
-                self.write_xml_export(file_path, self.summary)
-                
-                QMessageBox.information(
-                    self,
-                    "Export Successful",
-                    f"Results exported to:\n{file_path}"
-                )
-                
-            except Exception as e:
-                QMessageBox.critical(
-                    self,
-                    "Export Error",
-                    f"Failed to export results:\n{str(e)}"
-                )
 
-    def write_xml_export(self, file_path, summary):
-        """Write validation results to XML file.
-        
-        :param file_path: Path to output XML file
-        :param summary: Validation summary dictionary
-        """
-        # Create root element
+        saved_count = 0
+        export_errors = []
+        for tif_path, file_data in self.summary['results'].items():
+            xml_path = str(Path(tif_path).with_suffix('.xml'))
+            try:
+                self.write_xml_export(xml_path, file_data, self.summary)
+                saved_count += 1
+            except Exception as e:
+                export_errors.append(f"{xml_path}: {e}")
+
+        message = f"{saved_count}개 파일의 검사결과를 저장했습니다."
+        if export_errors:
+            message += "\n\n저장 실패:\n" + "\n".join(export_errors)
+            QMessageBox.warning(self, "Export Completed with Errors", message)
+        else:
+            QMessageBox.information(self, "Export Successful", message)
+
+    def write_xml_export(self, file_path, file_data, summary):
+        """Write one TIF file's complete validation result to XML."""
         validation_elem = ET.Element('Validation')
         validation_elem.set('start', summary['start_time'])
         validation_elem.set('end', summary['end_time'])
-        
-        # Create Files element
         files_elem = ET.SubElement(validation_elem, 'Files')
-        
-        # Process each file
-        for tif_path, file_data in summary['results'].items():
-            filename = file_data['filename']
-            
-            # Check if there was an error
-            if 'error' in file_data and file_data['error']:
-                file_elem = ET.SubElement(files_elem, 'File')
-                file_elem.set('Name', filename)
-                
-                # Add error
-                error_elem = ET.SubElement(file_elem, 'Error')
-                error_elem.text = file_data['error']
-                ET.SubElement(file_elem, 'Total').text = '0'
-                ET.SubElement(file_elem, 'Passed').text = '0'
-                ET.SubElement(file_elem, 'Failed').text = '0'
-                ET.SubElement(file_elem, 'Errors').text = '1'
-            else:
-                checks = file_data.get('checks', [])
-                passed = sum(1 for c in checks if c['status'] == 'PASS')
-                failed = sum(1 for c in checks if c['status'] == 'FAIL')
-                errors = sum(1 for c in checks if c['status'] == 'ERROR')
-                total = len(checks)
-                
-                file_elem = ET.SubElement(files_elem, 'File')
-                file_elem.set('Name', filename)
-                
-                # Add Summary
-                ET.SubElement(file_elem, 'Total').text = str(total)
-                ET.SubElement(file_elem, 'Passed').text = str(passed)
-                ET.SubElement(file_elem, 'Failed').text = str(failed)
-                ET.SubElement(file_elem, 'Errors').text = str(errors)
-                
-                # Add Checks
-                checks_elem = ET.SubElement(file_elem, 'Checks')
-                
-                for check in checks:
-                    check_elem = ET.SubElement(checks_elem, 'Check')
-                    check_elem.set('Id', check['checkID'])
-                    check_elem.set('Description', check['description'])
-                    check_elem.set('Status', check['status'])
-                    check_elem.set('Level', check.get('level', ''))
-                    
-                    # Add issues if FAIL
-                    if check['status'] == 'FAIL' and check.get('issues'):
-                        issues_elem = ET.SubElement(check_elem, 'Issues')
-                        issues_elem.set('Count', str(len(check['issues'])))
-                        
-                        for idx, issue in enumerate(check['issues']):
-                            issue_elem = ET.SubElement(issues_elem, 'Issue')
-                            issue_elem.set('Number', str(idx + 1))
-                            issue_elem.text = str(issue)
-                    
-                    # Add error if ERROR
-                    elif check['status'] == 'ERROR' and check.get('error'):
-                        error_elem = ET.SubElement(check_elem, 'Error')
-                        error_elem.text = check['error']
-        
-        # Pretty print XML
-        xml_str = minidom.parseString(ET.tostring(validation_elem)).toprettyxml(indent="  ")
-        
-        # Remove XML declaration and extra blank lines
-        xml_lines = xml_str.split('\n')[1:]  # Skip XML declaration
+
+        file_elem = ET.SubElement(files_elem, 'File')
+        file_elem.set('Name', file_data['filename'])
+        checks = file_data.get('checks', [])
+        passed = sum(1 for check in checks if check['status'] == 'PASS')
+        failed = sum(1 for check in checks if check['status'] == 'FAIL')
+        errors = sum(1 for check in checks if check['status'] == 'ERROR')
+        if file_data.get('error'):
+            errors = max(errors, 1)
+            ET.SubElement(file_elem, 'Error').text = file_data['error']
+
+        summary_elem = ET.SubElement(file_elem, 'Summary')
+        ET.SubElement(summary_elem, 'Total').text = str(len(checks))
+        ET.SubElement(summary_elem, 'Passed').text = str(passed)
+        ET.SubElement(summary_elem, 'Failed').text = str(failed)
+        ET.SubElement(summary_elem, 'Errors').text = str(errors)
+
+        checks_elem = ET.SubElement(file_elem, 'Checks')
+        for check in checks:
+            check_elem = ET.SubElement(checks_elem, 'Check')
+            check_elem.set('Id', str(check.get('checkID', 'Unknown')))
+            check_elem.set('Status', str(check.get('status', 'ERROR')))
+            check_elem.set('Description', str(check.get('description', '')))
+            check_elem.set('Level', str(check.get('level', '')))
+
+            issues = check.get('issues') or []
+            if check.get('status') == 'FAIL' and issues:
+                issues_elem = ET.SubElement(check_elem, 'Issues')
+                issues_elem.set('Count', str(len(issues)))
+                for idx, issue in enumerate(issues, start=1):
+                    issue_elem = ET.SubElement(issues_elem, 'Issue')
+                    issue_elem.set('Number', str(idx))
+                    issue_elem.text = str(issue)
+            elif check.get('status') == 'ERROR' and check.get('error'):
+                ET.SubElement(check_elem, 'Error').text = check['error']
+
+        xml_str = minidom.parseString(
+            ET.tostring(validation_elem, encoding='utf-8')
+        ).toprettyxml(indent="  ")
+        xml_lines = xml_str.split('\n')[1:]
         xml_str = '\n'.join([line for line in xml_lines if line.strip()])
-        
-        # Write to file
         with open(file_path, 'w', encoding='utf-8') as f:
             f.write(xml_str)
 
