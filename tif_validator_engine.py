@@ -265,7 +265,7 @@ class TifValidatorEngine:
 
         if not ( round(xres, 7) == fname_res and
                  round(yres, 7) == fname_res ):
-            result.append(f"허용되지 않는 해상도: {fname_res=}, {xres=}, {yres=}")
+            result.append(f"파일명과 해상도 불일치")
 
         return result
     
