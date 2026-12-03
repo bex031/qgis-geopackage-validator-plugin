@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Main dialog for GeoPackage Validator
+Main dialog
 """
 
 import os
@@ -19,7 +19,7 @@ from .validator_worker import ValidatorWorker
 
 
 class ValidatorDialog(QDialog):
-    """Main dialog for the GeoPackage Validator plugin."""
+    """Main dialog"""
     
     # Signal emitted when dialog is closed
     closed = pyqtSignal()
