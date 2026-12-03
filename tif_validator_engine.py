@@ -156,7 +156,7 @@ class TifValidatorEngine:
                     re.match(r'^DL_[0-9]{4}_[0-9]{7}_[0-9]{1,2}m.tif$', filename) or
                     re.match(r'^DL_[0-9]{4}_[0-9]{9}_[0-9]{1,2}m.tif$', filename)
                 ):
-                result.append(Result(filename))
+                result.append("파일명 형식 오류")
                 return result
             
             # Extract cell code and validate coordinates
@@ -165,7 +165,7 @@ class TifValidatorEngine:
             lon = int(cell_code[2:4]) + 100
             
             if not (30 <= lat <= 40 and 122 <= lon <= 134):
-                result.append(Result(filename))
+                result.append("파일명 형식 오류")
             
         except Exception:
             result.append("파일명 형식 오류")
@@ -235,7 +235,7 @@ class TifValidatorEngine:
         result = []
 
         if dataset.RasterCount < 1:
-            result.append(Result("Band 없음"))
+            result.append("Band 없음")
             return result
 
         band = dataset.GetRasterBand(1)

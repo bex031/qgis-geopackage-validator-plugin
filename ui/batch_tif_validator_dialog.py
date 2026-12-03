@@ -286,7 +286,7 @@ class BatchTifValidatorDialog(QDialog):
         saved_count = 0
         export_errors = []
         for tif_path, file_data in self.summary['results'].items():
-            xml_path = str(Path(tif_path).with_suffix('.xml'))
+            xml_path = str(Path(tif_path).with_suffix('.vld.xml'))
             try:
                 self.write_xml_export(xml_path, file_data, self.summary)
                 saved_count += 1

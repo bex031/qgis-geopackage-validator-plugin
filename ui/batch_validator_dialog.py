@@ -276,7 +276,7 @@ class BatchValidatorDialog(QDialog):
         saved_count = 0
         export_errors = []
         for gpkg_path, file_data in self.summary['results'].items():
-            xml_path = str(Path(gpkg_path).with_suffix('.xml'))
+            xml_path = str(Path(gpkg_path).with_suffix('.vld.xml'))
             try:
                 self.write_xml_export(xml_path, file_data, self.summary)
                 saved_count += 1
@@ -291,7 +291,6 @@ class BatchValidatorDialog(QDialog):
             QMessageBox.information(self, "Export Successful", message)
 
     def write_xml_export(self, file_path, file_data, summary):
-        """Write a single GeoPackage's complete validation result to XML."""
         validation_elem = ET.Element('Validation')
         validation_elem.set('start', summary['start_time'])
         validation_elem.set('end', summary['end_time'])
